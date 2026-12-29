@@ -1,142 +1,127 @@
-const navSlide = () => {
-    const burger = document.querySelector('.burger');
-    const nav = document.querySelector('.nav-links');
-    const navLinks = document.querySelectorAll('.nav-links li');
-    const activitiesLi = document.querySelector('.activities');
-    const backArrow = document.querySelector('.back-arrow');
-    const submenu = document.querySelector('.sub-nav-links');
+// Header menu. The CSS shows and hides both menus based on aria-expanded.
+const initSiteMenu = () => {
+    const header = document.querySelector('.site-header');
 
-    if (!burger || !nav) {
+    if (!header) {
         return;
     }
 
-    burger.addEventListener('click', () => {
-        // Burger icon was clicked to show side navigation menu if true
-        var isBurgerActive = burger.classList.toggle("active");
-        if (isBurgerActive == true) {
+    const menuToggle = header.querySelector('.menu-toggle');
+    const submenuToggle = header.querySelector('.submenu-toggle');
 
-        }
-        else {
-          backArrow.style.display = 'none';
-        }
-        // Show side navigation menu if true 
-        nav.classList.toggle('nav-active');
-        // Always hide sub menu
-        submenu.classList.toggle("active", false);
-        if (isBurgerActive == true) {
-          // Animate all links
-          navLinks.forEach((link, index) => {           
-            link.style.display = 'inline-block';  
-            link.style.animation = 'navLinkFade 0.5s ease forwards ' + (CalculateFadeInSpeed(index))  + 's';     
-          });
-        }              
+    const isOpen = (button) => button.getAttribute('aria-expanded') === 'true';
+    const setOpen = (button, open) => button.setAttribute('aria-expanded', String(open));
+    const closeAll = () => {
+        setOpen(submenuToggle, false);
+        setOpen(menuToggle, false);
+    };
+
+    menuToggle.addEventListener('click', () => {
+        const open = !isOpen(menuToggle);
+        closeAll();
+        setOpen(menuToggle, open);
     });
 
-    if (activitiesLi != null) {
-      activitiesLi.addEventListener('click', () => {   
-        if (window.innerWidth <= 768) {
-          navLinks.forEach((element, index) => {
-            element.style.display = "none";
-          });
-  
-          submenu.classList.add("active");
-          var submenuLi = document.querySelectorAll('.sub-nav-links li');
-          submenuLi.forEach((link, index) => {
-            if (link.style.animation) {
-                link.style.animation = ''
+    submenuToggle.addEventListener('click', () => {
+        setOpen(submenuToggle, !isOpen(submenuToggle));
+    });
+
+    // Escape closes the innermost open menu and returns focus to its button
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') {
+            return;
+        }
+
+        const openToggle = [submenuToggle, menuToggle].find(isOpen);
+
+        if (openToggle) {
+            setOpen(openToggle, false);
+            openToggle.focus();
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!header.contains(e.target)) {
+            closeAll();
+        }
+    });
+
+    // A link to the page that is already open (menu, logo) just closes the menu instead of
+    // reloading. Links with a #hash (the skip link) and Ctrl/Shift/middle clicks still work.
+    const pagePath = (path) => path.replace(/\/index\.html$/, '/');
+
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest('a[href]');
+
+        if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+            return;
+        }
+
+        const url = new URL(link.href);
+        const isCurrentPage = url.origin === location.origin
+            && pagePath(url.pathname) === pagePath(location.pathname)
+            && url.search === location.search
+            && url.hash === '';
+
+        if (isCurrentPage) {
+            e.preventDefault();
+            closeAll();
+        }
+    });
+
+    header.addEventListener('focusout', (e) => {
+        if (e.relatedTarget && !header.contains(e.relatedTarget)) {
+            closeAll();
+        }
+    });
+};
+
+initSiteMenu();
+
+// Homepage background video: it has no autoplay attribute and preload="none", so nothing but
+// the poster loads until this starts it. It plays only on wide screens without reduced motion,
+// and pauses again if that changes (window resized, setting switched).
+const initHeroVideo = () => {
+    const video = document.querySelector('.hero-video');
+
+    if (!video) {
+        return;
+    }
+
+    const canPlay = window.matchMedia('(min-width: 900px) and (prefers-reduced-motion: no-preference)');
+    const update = () => {
+        if (canPlay.matches) {
+            video.play().catch(() => {});
+        } else {
+            video.pause();
+        }
+    };
+
+    update();
+    canPlay.addEventListener('change', update);
+};
+
+initHeroVideo();
+
+// Project videos (preload="none"): until the video has loaded anything, browser ignores a click on
+// the picture and only its play button works. After the browser has handled the click, a video that is
+// still paused and still unloaded is started here. A click on the play button already started it,
+// so this never undoes it. Once loaded, the browser's own click-to-play/pause takes over.
+const initProjectVideos = () => {
+    document.querySelectorAll('.project-video video').forEach((video) => {
+        video.addEventListener('click', () => {
+            if (video.readyState !== HTMLMediaElement.HAVE_NOTHING || !video.paused) {
+                return;
             }
-            else {
-                link.style.animation = 'navLinkFade 0.6s ease forwards ' + (CalculateFadeInSpeed(index))  + 's';
-            }
-          });
-          backArrow.style.display = 'inline-block';
-          backArrow.classList.add("active"); 
-        }      
-      });
-    }   
 
-    if (backArrow != null) {
-      backArrow.addEventListener('click', () => {    
-        submenu.classList.toggle("active");     
-
-        navLinks.forEach((element, index) => {
-          element.style.display = "inline-block";        
+            setTimeout(() => {
+                if (video.paused && video.readyState === HTMLMediaElement.HAVE_NOTHING) {
+                    video.play().catch(() => {});
+                }
+            }, 0);
         });
+    });
+};
 
-        backArrow.style.display = 'none';
-      });
-    }
-
-}
-
-navSlide();
-
-function CalculateFadeInSpeed(index) {
-  return (index * 0.8/10) + 0.5; 
-}
-
-;((win, doc) => {
-    'use strict';
-    
-    win.addEventListener('load', toad, { passive: true, capture: false, once: true });
-    win.addEventListener('scroll', rebounce(toad), { passive: true, capture: false, once: false });
-    win.addEventListener('resize', rebounce(toad), { passive: true, capture: false, once: false });
-  
-    function isInViewport (r) {
-      return r.top >= 0 && r.left >= 0 && r.top <= win.innerHeight;
-    }
-  
-    function rebounce (f) {
-      var scheduled, context, args, i, j;
-      
-      return function () {
-        context = this; 
-        args = [];
-        i = arguments.length;
-        j = 0;
-        
-        for (;j < i; ++j) {
-          args[j] = arguments[j];
-        }
-        
-        if (!!scheduled) {
-          win.cancelAnimationFrame(scheduled);
-        }
-        
-        scheduled = win.requestAnimationFrame(() => {
-          f.apply(context, args); 
-          scheduled = null;
-        });
-      }
-    }
-  
-    function toad () {
-      let elements = doc.querySelectorAll('[data-src]') || [];
-      let i = elements.length;
-      let j = 0;
-      
-      for (;j < i; ++j) {
-        let this_el = elements[j];
-  
-        // if (!this_el.getAttribute('data-src') || !isInViewport(this_el.getBoundingClientRect())) {
-        //   return;
-        // }
-        
-        if (!!this_el.getAttribute('data-src') && isInViewport(this_el.getBoundingClientRect())) {
-          
-          if ('img' === this_el.tagName.toLowerCase()) {
-            this_el.src = this_el.getAttribute('data-src');
-            this_el.removeAttribute('data-src');
-            
-          } else {
-            this_el.style.backgroundImage = 'url(' + this_el.getAttribute('data-src') + ')';
-            this_el.removeAttribute('data-src');
-          }
-          
-        }
-        
-      }
-    }
-  
-  })(window, window.document);
+initProjectVideos();
 
